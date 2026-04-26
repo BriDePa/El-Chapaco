@@ -83,4 +83,4 @@ echo  Sistema funcionando.
 pause
 
 :fin
-pause
+pause 
