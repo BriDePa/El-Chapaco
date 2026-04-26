@@ -1,0 +1,76 @@
+version: '3.9'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: chapaco_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-chapaco_root_2024}
+      MYSQL_DATABASE: ${DB_NAME:-chapaco_db}
+      MYSQL_USER: ${DB_USER:-chapaco_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-chapaco_pass_2024}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-chapaco_root_2024}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - chapaco_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chapaco_backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-chapaco_db}
+      DB_USER: ${DB_USER:-chapaco_user}
+      DB_PASSWORD: ${DB_PASSWORD:-chapaco_pass_2024}
+      JWT_SECRET: ${JWT_SECRET:-chapaco_jwt_super_secret_2024_change_in_prod}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+    volumes:
+      - backups_data:/app/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3001:3001"
+    networks:
+      - chapaco_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:3001
+    container_name: chapaco_frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - chapaco_net
+
+volumes:
+  mysql_data:
+    name: chapaco_mysql_data
+  backups_data:
+    name: chapaco_backups
+
+networks:
+  chapaco_net:
+    name: chapaco_network
